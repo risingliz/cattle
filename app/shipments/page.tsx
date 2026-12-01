@@ -5,7 +5,15 @@ import { HorizontalBarList } from "@/components/ui/HorizontalBarList";
 import { SortableTh } from "@/components/ui/SortableTh";
 import { SortChips } from "@/components/ui/SortChips";
 import { YearFilterForm } from "@/components/shipments/YearFilterForm";
-import { formatDate, formatKRW, formatPercent, getManagementNumber } from "@/lib/format";
+import { EbvGradeCode } from "@/components/cattle/EbvGradeCode";
+import {
+  EBV_TRAIT_ORDER,
+  formatDate,
+  formatKRW,
+  formatPercent,
+  getEbvGradeCode,
+  getManagementNumber,
+} from "@/lib/format";
 import { getAllCattleWithProfitability, type CattleWithSummary } from "@/lib/queries";
 import { calcMonthsBetween, type ProfitabilitySummary } from "@/lib/calculations";
 import type { Cattle } from "@/lib/types";
@@ -93,6 +101,17 @@ function sortExited(
       sorted.sort(
         (a, b) => factor * ((a.summary?.netProfit ?? -Infinity) - (b.summary?.netProfit ?? -Infinity))
       );
+      break;
+    case "ebv":
+      // 사육 목록과 같은 규칙: "AABC" 문자열 비교(오름차순이 우수순), 유전자료 없는 개체는 항상 뒤로.
+      sorted.sort((a, b) => {
+        const ac = getEbvGradeCode(a.cattle);
+        const bc = getEbvGradeCode(b.cattle);
+        if (!ac && !bc) return 0;
+        if (!ac) return 1;
+        if (!bc) return -1;
+        return factor * ac.localeCompare(bc);
+      });
       break;
     default:
       sorted.sort((a, b) => (exitDate(b.cattle) ?? "").localeCompare(exitDate(a.cattle) ?? ""));
@@ -190,11 +209,20 @@ export default async function ShipmentsPage({
           <p className="text-sm text-black/60 dark:text-white/60">해당 조건의 개체가 없습니다.</p>
         ) : (
           <>
+            {sorted.some(({ cattle }) => getEbvGradeCode(cattle)) && (
+              <p className="mb-3 text-xs text-black/50 dark:text-white/50">
+                유전등급은{" "}
+                <span className="font-mono tracking-[0.1em] text-black/70 dark:text-white/70">AABC</span> 순서로{" "}
+                {EBV_TRAIT_ORDER.join(" · ")} 입니다. 협회 자료가 없는 출하 소는 입식 경매 당시 출장표 값입니다.
+              </p>
+            )}
+
             {/* 좁은 화면: 카드 목록 (표로는 순수익 칸이 6줄까지 쪼개진다) */}
             <div className="sm:hidden">
               <SortChips
                 options={[
                   { label: "등급", column: "grade" },
+                  { label: "유전등급", column: "ebv" },
                   { label: "도체중", column: "weight" },
                   { label: "출하일", column: "exitDate" },
                   { label: "순수익", column: "profit" },
@@ -221,8 +249,15 @@ export default async function ShipmentsPage({
                         className="flex flex-col gap-1.5 rounded-lg border border-black/10 p-3 active:bg-black/[0.03] dark:border-white/10 dark:active:bg-white/5"
                       >
                         <div className="flex items-baseline justify-between gap-2">
-                          <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums">
-                            {getManagementNumber(cattle.trace_no)}
+                          <span className="flex items-baseline gap-2">
+                            <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums">
+                              {getManagementNumber(cattle.trace_no)}
+                            </span>
+                            {getEbvGradeCode(cattle) && (
+                              <span className="inline-flex items-center self-center rounded border border-black/10 bg-black/[0.03] px-1.5 py-1 leading-none dark:border-white/15 dark:bg-white/5">
+                                <EbvGradeCode cattle={cattle} />
+                              </span>
+                            )}
                           </span>
                           <span
                             className={`whitespace-nowrap font-mono text-base font-semibold tabular-nums ${profitClass}`}
@@ -260,7 +295,8 @@ export default async function ShipmentsPage({
                           </span>
                           <span className="shrink-0 text-xs whitespace-nowrap text-black/50 tabular-nums dark:text-white/50">
                             {cattle.carcass_weight != null ? `${cattle.carcass_weight}kg · ` : ""}
-                            {formatDate(exitDate(cattle))}
+                            {/* 375px에서 칩과 한 줄에 들어가도록 "26.03.04"처럼 짧게 */}
+                            {exitDate(cattle)?.slice(2).replaceAll("-", ".") ?? "-"}
                             {ageMonths != null && ` · ${ageMonths}개월`}
                           </span>
                         </div>
@@ -280,6 +316,15 @@ export default async function ShipmentsPage({
                   <SortableTh
                     label="등급"
                     column="grade"
+                    basePath="/shipments"
+                    params={sortParams}
+                    activeSort={params.sort}
+                    activeDir={params.dir}
+                    className="pb-2 pr-4"
+                  />
+                  <SortableTh
+                    label="유전등급"
+                    column="ebv"
                     basePath="/shipments"
                     params={sortParams}
                     activeSort={params.sort}
@@ -327,6 +372,9 @@ export default async function ShipmentsPage({
                         <TraceNoLink cattleId={cattle.id} traceNo={cattle.trace_no} />
                       </td>
                       <td className="py-2 pr-4">{gradeDisplay(cattle)}</td>
+                      <td className="py-2 pr-4">
+                        <EbvGradeCode cattle={cattle} />
+                      </td>
                       <td className="py-2 pr-4">
                         {cattle.carcass_weight != null ? `${cattle.carcass_weight}kg` : "-"}
                       </td>

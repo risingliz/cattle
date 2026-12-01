@@ -76,7 +76,11 @@ export default async function CattleDetailPage({
       </CattleShareCard>
 
       {cattle.genetic_synced_at && (
-        <Card title="유전능력 (한국종축개량협회)" action={<EbvGradeCode cattle={cattle} size="lg" />}>
+        <Card
+          // 협회 등록현황 자료는 등록번호가 함께 들어오고, 출하 소에 채운 입식 경매 출장표 자료는 등록번호가 없다.
+          title={cattle.aiak_reg_no ? "유전능력 (한국종축개량협회)" : "유전능력 (입식 경매 출장표)"}
+          action={<EbvGradeCode cattle={cattle} size="lg" />}
+        >
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <EbvField label="냉도체중" grade={cattle.ebv_carcass_weight_grade} value={cattle.ebv_carcass_weight} unit="kg" />
             <EbvField label="등심단면적" grade={cattle.ebv_eye_muscle_area_grade} value={cattle.ebv_eye_muscle_area} unit="㎠" />
@@ -96,6 +100,7 @@ export default async function CattleDetailPage({
 
           <p className="mt-3 text-xs text-black/50 dark:text-white/50">
             괄호 안은 육종가(EBV)이며 등급 A가 가장 우수합니다. 등지방두께는 값이 작을수록(음수) 유리합니다.
+            {!cattle.aiak_reg_no && cattle.intake_date && <> · {cattle.intake_date} 입식 경매 당시 평가값</>}
             {cattle.dam_trace_no && <> · 모: {cattle.dam_trace_no}</>}
           </p>
         </Card>
