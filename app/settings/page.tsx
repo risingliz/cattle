@@ -18,6 +18,11 @@ const SETTINGS_LINKS = [
     description: "우방 이름을 수정하고 우방별 사육 현황을 확인합니다.",
   },
   {
+    href: "/settings/labels",
+    title: "라벨 관리",
+    description: "위탁 같은 라벨을 만들고 이름과 색을 정합니다.",
+  },
+  {
     href: "/settings/feed-costs",
     title: "사육비 설정",
     description: "기간별 일별 고정 사육비 이력을 관리합니다.",

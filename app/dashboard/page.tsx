@@ -2,11 +2,21 @@ import Link from "next/link";
 import { Card, StatTile } from "@/components/ui/Card";
 import { getAllCattleWithProfitability } from "@/lib/queries";
 import { primaryButtonClass } from "@/components/ui/classes";
+import { LabelFilterChips } from "@/components/ui/LabelFilterChips";
+import { labelFilterTitle, matchesLabelFilter, parseLabelFilter } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardPage() {
-  const { items } = await getAllCattleWithProfitability();
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ label?: string }>;
+}) {
+  const params = await searchParams;
+  const { items: allItems, labels } = await getAllCattleWithProfitability();
+  const labelFilter = parseLabelFilter(params.label, labels);
+  const labelTitle = labelFilterTitle(labelFilter);
+  const items = allItems.filter((i) => matchesLabelFilter(i.labels, labelFilter));
 
   const total = items.length;
   const ongoing = items.filter((i) => i.cattle.status === "사육중").length;
@@ -15,7 +25,9 @@ export default async function DashboardPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card title="현재 사육중">
+      <LabelFilterChips labels={labels} filter={labelFilter} basePath="/dashboard" params={{}} />
+
+      <Card title={labelTitle ? `현재 사육중 · ${labelTitle}` : "현재 사육중"}>
         <p className="text-4xl font-semibold">{ongoing}두</p>
       </Card>
 

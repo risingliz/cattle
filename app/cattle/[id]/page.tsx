@@ -13,6 +13,9 @@ import { EbvGradeCode } from "@/components/cattle/EbvGradeCode";
 import { deleteCattle, addExtraCost, deleteExtraCost } from "@/app/cattle/actions";
 import { inputClass, labelClass, secondaryButtonClass, dangerButtonClass } from "@/components/ui/classes";
 import { formatDate, formatKRW, getManagementNumber } from "@/lib/format";
+import { getLabelsWithAssignments } from "@/lib/queries";
+import { setCattleLabels } from "@/app/settings/labels/actions";
+import { LABEL_COLORS } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
@@ -24,8 +27,14 @@ export default async function CattleDetailPage({
   const { id } = await params;
   const supabase = getSupabaseServerClient();
 
-  const [{ data: cattle }, { data: pens }, { data: extraCosts }, { data: periods }, { data: scans }] =
-    await Promise.all([
+  const [
+    { data: cattle },
+    { data: pens },
+    { data: extraCosts },
+    { data: periods },
+    { data: scans },
+    { labels: allLabels, labelsByCattle },
+  ] = await Promise.all([
       supabase.from("cattle").select("*").eq("id", id).maybeSingle(),
       supabase.from("pens").select("*").order("name"),
       supabase.from("extra_costs").select("*").eq("cattle_id", id).order("cost_date", { ascending: false }),
@@ -35,9 +44,12 @@ export default async function CattleDetailPage({
         .select("*")
         .eq("cattle_id", id)
         .order("scan_date", { ascending: false }),
+      getLabelsWithAssignments([id]),
     ]);
 
   if (!cattle) notFound();
+
+  const assignedLabelIds = new Set((labelsByCattle.get(id) ?? []).map((l) => l.id));
 
   const summary = calcCattleProfitability(cattle, extraCosts ?? [], periods ?? []);
   const latestScan = (scans ?? [])[0] ?? null;
@@ -74,6 +86,41 @@ export default async function CattleDetailPage({
       >
         <CattleOverviewCard cattle={cattle} summary={summary} latestScan={latestScan} />
       </CattleShareCard>
+
+      {allLabels.length > 0 && (
+        <Card title="라벨">
+          <form action={setCattleLabels.bind(null, cattle.id)} className="flex flex-wrap items-center gap-2">
+            {allLabels.map((label) => (
+              <label
+                key={label.id}
+                htmlFor={`label-${label.id}`}
+                className="flex min-h-11 cursor-pointer items-center sm:min-h-0"
+              >
+                <input
+                  id={`label-${label.id}`}
+                  type="checkbox"
+                  name="labelId"
+                  value={label.id}
+                  defaultChecked={assignedLabelIds.has(label.id)}
+                  className="peer sr-only"
+                />
+                {/* 체크 안 된 라벨은 흐린 테두리, 체크된 라벨은 제 색으로 채운다 */}
+                <span
+                  className={`rounded-full border border-black/15 px-3 py-1.5 text-sm font-semibold text-black/40 peer-focus-visible:outline-2 dark:border-white/15 dark:text-white/40 peer-checked:border-transparent ${LABEL_COLORS[label.color].checked}`}
+                >
+                  {label.name}
+                </span>
+              </label>
+            ))}
+            <button type="submit" className={secondaryButtonClass}>
+              저장
+            </button>
+            <Link href="/settings/labels" className="text-xs text-black/50 underline dark:text-white/50">
+              라벨 관리
+            </Link>
+          </form>
+        </Card>
+      )}
 
       {cattle.genetic_synced_at && (
         <Card

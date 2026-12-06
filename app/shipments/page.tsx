@@ -6,6 +6,9 @@ import { SortableTh } from "@/components/ui/SortableTh";
 import { SortChips } from "@/components/ui/SortChips";
 import { YearFilterForm } from "@/components/shipments/YearFilterForm";
 import { EbvGradeCode } from "@/components/cattle/EbvGradeCode";
+import { LabelChips } from "@/components/cattle/LabelChips";
+import { LabelFilterChips } from "@/components/ui/LabelFilterChips";
+import { labelFilterParam, labelFilterTitle, matchesLabelFilter, parseLabelFilter } from "@/lib/labels";
 import {
   EBV_TRAIT_ORDER,
   formatDate,
@@ -123,12 +126,18 @@ function sortExited(
 export default async function ShipmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ year?: string; sort?: string; dir?: string }>;
+  searchParams: Promise<{ year?: string; sort?: string; dir?: string; label?: string }>;
 }) {
   const params = await searchParams;
-  const { items } = await getAllCattleWithProfitability();
+  const { items, labels } = await getAllCattleWithProfitability();
+  const labelFilter = parseLabelFilter(params.label, labels);
+  const labelParam = labelFilterParam(labelFilter);
+  const labelTitle = labelFilterTitle(labelFilter);
 
-  const exited = items.filter(({ cattle }) => cattle.status === "출하완료" || cattle.status === "폐사");
+  const exited = items.filter(
+    ({ cattle, labels: cattleLabels }) =>
+      (cattle.status === "출하완료" || cattle.status === "폐사") && matchesLabelFilter(cattleLabels, labelFilter)
+  );
 
   const years = Array.from(new Set(exited.map(({ cattle }) => exitYear(cattle)).filter((y): y is number => y != null))).sort(
     (a, b) => b - a
@@ -163,14 +172,21 @@ export default async function ShipmentsPage({
     .map(([label, value]) => ({ label, value }));
   const gradeItems = [...knownGrades, ...otherGrades];
 
-  const sortParams = { year: selectedYear ? String(selectedYear) : undefined };
+  const sortParams = { year: selectedYear ? String(selectedYear) : undefined, label: labelParam };
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">출하 목록</h1>
-        <YearFilterForm years={years} selectedYear={selectedYear} />
+        <h1 className="text-lg font-semibold">출하 목록{labelTitle && ` · ${labelTitle}`}</h1>
+        <YearFilterForm years={years} selectedYear={selectedYear} label={labelParam} />
       </div>
+
+      <LabelFilterChips
+        labels={labels}
+        filter={labelFilter}
+        basePath="/shipments"
+        params={{ year: selectedYear ? String(selectedYear) : undefined, sort: params.sort, dir: params.dir }}
+      />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         <StatTile label="출하 두수 (폐사 포함)" value={`${filtered.length}두`} />
@@ -233,7 +249,7 @@ export default async function ShipmentsPage({
                 activeDir={params.dir}
               />
               <ul className="flex flex-col gap-2">
-                {sorted.map(({ cattle, summary }) => {
+                {sorted.map(({ cattle, summary, labels: cattleLabels }) => {
                   const ageMonths = exitAgeMonths(cattle);
                   const netProfit = summary?.netProfit ?? null;
                   const profitClass =
@@ -258,6 +274,7 @@ export default async function ShipmentsPage({
                                 <EbvGradeCode cattle={cattle} />
                               </span>
                             )}
+                            <LabelChips labels={cattleLabels} className="self-center" />
                           </span>
                           <span
                             className={`whitespace-nowrap font-mono text-base font-semibold tabular-nums ${profitClass}`}
@@ -361,7 +378,7 @@ export default async function ShipmentsPage({
                 </tr>
               </thead>
               <tbody>
-                {sorted.map(({ cattle, summary }) => {
+                {sorted.map(({ cattle, summary, labels: cattleLabels }) => {
                   const ageMonths = exitAgeMonths(cattle);
                   return (
                     <tr
@@ -369,7 +386,10 @@ export default async function ShipmentsPage({
                       className="border-t border-black/5 hover:bg-black/[0.02] dark:border-white/10 dark:hover:bg-white/5"
                     >
                       <td className="py-2 pr-4">
-                        <TraceNoLink cattleId={cattle.id} traceNo={cattle.trace_no} />
+                        <span className="inline-flex items-center gap-2">
+                          <TraceNoLink cattleId={cattle.id} traceNo={cattle.trace_no} />
+                          <LabelChips labels={cattleLabels} />
+                        </span>
                       </td>
                       <td className="py-2 pr-4">{gradeDisplay(cattle)}</td>
                       <td className="py-2 pr-4">

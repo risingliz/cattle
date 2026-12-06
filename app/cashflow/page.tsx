@@ -4,15 +4,24 @@ import { InlineBar } from "@/components/ui/InlineBar";
 import { formatKRW, formatInt } from "@/lib/format";
 import { getAllCattleWithProfitability } from "@/lib/queries";
 import { calcYearlyCashFlow, calcMonthlyInBarnInvestment } from "@/lib/calculations";
+import { LabelFilterChips } from "@/components/ui/LabelFilterChips";
+import { labelFilterTitle, matchesLabelFilter, parseLabelFilter } from "@/lib/labels";
 
 export const dynamic = "force-dynamic";
 
 const CASH_FLOW_START_YEAR = 2024;
 const INVESTMENT_TREND_START = new Date(2024, 0, 1);
 
-export default async function CashFlowPage() {
-  const { items, extraByCattle, feedCostPeriods } = await getAllCattleWithProfitability();
-  const cattleList = items.map((i) => i.cattle);
+export default async function CashFlowPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ label?: string }>;
+}) {
+  const params = await searchParams;
+  const { items, extraByCattle, feedCostPeriods, labels } = await getAllCattleWithProfitability();
+  const labelFilter = parseLabelFilter(params.label, labels);
+  const labelTitle = labelFilterTitle(labelFilter);
+  const cattleList = items.filter((i) => matchesLabelFilter(i.labels, labelFilter)).map((i) => i.cattle);
   const today = new Date();
 
   const yearlyCashFlow = calcYearlyCashFlow(cattleList, extraByCattle, feedCostPeriods, today).filter(
@@ -30,7 +39,8 @@ export default async function CashFlowPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-lg font-semibold">현금 흐름</h1>
+      <h1 className="text-lg font-semibold">현금 흐름{labelTitle && ` · ${labelTitle}`}</h1>
+      <LabelFilterChips labels={labels} filter={labelFilter} basePath="/cashflow" params={{}} />
 
       <Card title={`연도별 현금흐름 (${CASH_FLOW_START_YEAR}년~)`}>
         <p className="mb-4 text-xs text-black/50 dark:text-white/50">

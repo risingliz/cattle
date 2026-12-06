@@ -4,7 +4,10 @@ import { assignCattleToPen, unassignCattleFromPen } from "@/app/pens/actions";
 import { Card } from "@/components/ui/Card";
 import { inputClass, secondaryButtonClass } from "@/components/ui/classes";
 import { getManagementNumber } from "@/lib/format";
-import type { Cattle, Pen } from "@/lib/types";
+import { getLabelsWithAssignments } from "@/lib/queries";
+import { LabelDots } from "@/components/cattle/LabelChips";
+import { LABEL_COLORS } from "@/lib/labels";
+import type { Cattle, Label, Pen } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -16,10 +19,12 @@ function PenCell({
   pen,
   assigned,
   unassigned,
+  labelsByCattle,
 }: {
   pen: Pen;
   assigned: Cattle[];
   unassigned: Cattle[];
+  labelsByCattle: Map<string, Label[]>;
 }) {
   return (
     <div
@@ -44,6 +49,7 @@ function PenCell({
               key={c.id}
               className="flex items-center gap-1 rounded bg-black/5 px-1.5 py-0.5 text-xs dark:bg-white/10"
             >
+              <LabelDots labels={labelsByCattle.get(c.id) ?? []} />
               <Link href={`/cattle/${c.id}`} className="underline">
                 {getManagementNumber(c.trace_no)}
               </Link>
@@ -73,6 +79,7 @@ function PenCell({
               {unassigned.map((c) => (
                 <option key={c.id} value={c.id}>
                   {getManagementNumber(c.trace_no)}
+                  {(labelsByCattle.get(c.id) ?? []).map((l) => ` · ${l.name}`).join("")}
                 </option>
               ))}
             </select>
@@ -94,6 +101,10 @@ export default async function PensLayoutPage() {
   ]);
 
   const activeCattle = cattle ?? [];
+  const { labels, labelsByCattle } = await getLabelsWithAssignments(activeCattle.map((c: Cattle) => c.id));
+  const usedLabels = labels.filter((l) =>
+    activeCattle.some((c: Cattle) => labelsByCattle.get(c.id)?.some((x) => x.id === l.id))
+  );
   const cattleByPen = new Map<string, Cattle[]>();
   for (const c of activeCattle) {
     if (!c.pen_id) continue;
@@ -120,6 +131,17 @@ export default async function PensLayoutPage() {
         <h1 className="text-lg font-semibold">우방 배치도</h1>
         <span className="text-sm text-black/60 dark:text-white/60">미배정 소 {unassignedCattle.length}마리</span>
       </div>
+
+      {usedLabels.length > 0 && (
+        <p className="-mt-3 flex flex-wrap items-center gap-3 text-xs text-black/60 dark:text-white/60">
+          {usedLabels.map((label) => (
+            <span key={label.id} className="inline-flex items-center gap-1">
+              <span className={`inline-block size-2 rounded-full ${LABEL_COLORS[label.color].dot}`} />
+              {label.name}
+            </span>
+          ))}
+        </p>
+      )}
 
       {groups.size === 0 && (
         <p className="text-sm text-black/60 dark:text-white/60">
@@ -154,6 +176,7 @@ export default async function PensLayoutPage() {
                       pen={pen}
                       assigned={cattleByPen.get(pen.id) ?? []}
                       unassigned={unassignedCattle}
+                      labelsByCattle={labelsByCattle}
                     />
                   ))}
                 </div>
@@ -177,6 +200,7 @@ export default async function PensLayoutPage() {
                 pen={pen}
                 assigned={cattleByPen.get(pen.id) ?? []}
                 unassigned={unassignedCattle}
+                labelsByCattle={labelsByCattle}
               />
             ))}
           </div>

@@ -5,12 +5,16 @@ import { secondaryButtonClass } from "@/components/ui/classes";
 export function YearFilterForm({
   years,
   selectedYear,
+  label,
 }: {
   years: number[];
   selectedYear: number | null;
+  /** 라벨 분리 보기 상태를 연도를 바꿔도 유지한다 */
+  label?: string;
 }) {
   return (
     <form className="flex items-center gap-2">
+      {label && <input type="hidden" name="label" value={label} />}
       <select
         name="year"
         defaultValue={selectedYear ?? ""}

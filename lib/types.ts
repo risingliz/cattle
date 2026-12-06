@@ -11,6 +11,17 @@ export interface Pen {
   created_at: string;
 }
 
+export type LabelColor = "amber" | "blue" | "teal" | "purple" | "pink" | "gray";
+
+/** 개체에 붙이는 라벨 (예: 위탁). 목록은 설정 > 라벨 관리에서 정한다. */
+export interface Label {
+  id: string;
+  name: string;
+  color: LabelColor;
+  sort_order: number;
+  created_at: string;
+}
+
 export interface FeedCostPeriod {
   id: string;
   start_date: string;

@@ -6,6 +6,9 @@ import { SortableTh } from "@/components/ui/SortableTh";
 import { SortChips } from "@/components/ui/SortChips";
 import { primaryButtonClass } from "@/components/ui/classes";
 import { EbvGradeCode } from "@/components/cattle/EbvGradeCode";
+import { LabelChips } from "@/components/cattle/LabelChips";
+import { LabelFilterChips } from "@/components/ui/LabelFilterChips";
+import { labelFilterParam, labelFilterTitle, matchesLabelFilter, parseLabelFilter } from "@/lib/labels";
 import { EBV_TRAIT_ORDER, formatKRW, getEbvGradeCode, getManagementNumber } from "@/lib/format";
 import { getAllCattleWithProfitability, type CattleWithSummary } from "@/lib/queries";
 import { addMonths, calcFeedingStage, calcMonthsBetween } from "@/lib/calculations";
@@ -107,26 +110,31 @@ function sortActive(
 export default async function CattleListPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; sort?: string; dir?: string }>;
+  searchParams: Promise<{ q?: string; sort?: string; dir?: string; label?: string }>;
 }) {
   const params = await searchParams;
   const q = params.q?.trim() ?? "";
 
-  const { items, pens } = await getAllCattleWithProfitability();
+  const { items, pens, labels } = await getAllCattleWithProfitability();
+  const labelFilter = parseLabelFilter(params.label, labels);
+  const labelParam = labelFilterParam(labelFilter);
+  const labelTitle = labelFilterTitle(labelFilter);
   const penNameById = new Map(pens.map((p) => [p.id, p.name]));
   const today = new Date();
 
   const filtered: ActiveRow[] = items
-    .filter(({ cattle }) => {
+    .filter(({ cattle, labels: cattleLabels }) => {
       if (cattle.status !== "사육중") return false;
+      if (!matchesLabelFilter(cattleLabels, labelFilter)) return false;
       if (q && !cattle.trace_no.includes(q) && !getManagementNumber(cattle.trace_no).includes(q))
         return false;
       return true;
     })
-    .map(({ cattle, summary, latestScan }) => ({
+    .map(({ cattle, summary, latestScan, labels: cattleLabels }) => ({
       cattle,
       summary,
       latestScan,
+      labels: cattleLabels,
       ageMonths: cattle.birth_date ? calcMonthsBetween(new Date(cattle.birth_date), today) : null,
     }));
 
@@ -141,14 +149,17 @@ export default async function CattleListPage({
     ...flow.months.map((m, i) => ({ label: m.label, value: m.value, highlight: i === 0 && m.value > 0 })),
   ];
 
-  const sortParams = { q: q || undefined };
+  const sortParams = { q: q || undefined, label: labelParam };
 
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-semibold">사육 목록 ({active.length}두)</h1>
+        <h1 className="text-lg font-semibold">
+          사육 목록{labelTitle && ` · ${labelTitle}`} ({active.length}두)
+        </h1>
         <div className="flex gap-2">
           <form className="flex gap-2">
+            {labelParam && <input type="hidden" name="label" value={labelParam} />}
             <input
               type="text"
               name="q"
@@ -168,6 +179,13 @@ export default async function CattleListPage({
           </Link>
         </div>
       </div>
+
+      <LabelFilterChips
+        labels={labels}
+        filter={labelFilter}
+        basePath="/cattle"
+        params={{ q: q || undefined, sort: params.sort, dir: params.dir }}
+      />
 
       <Card title={`출하 예정 흐름 (월령 ${SHIP_AGE_MONTHS}개월 기준)`}>
         <HorizontalBarList items={flowItems} />
@@ -201,15 +219,18 @@ export default async function CattleListPage({
                 activeDir={params.dir}
               />
               <ul className="flex flex-col gap-2">
-                {active.map(({ cattle, summary, ageMonths }) => (
+                {active.map(({ cattle, summary, ageMonths, labels: cattleLabels }) => (
                   <li key={cattle.id}>
                     <Link
                       href={`/cattle/${cattle.id}`}
                       className="flex flex-col gap-1.5 rounded-lg border border-black/10 p-3 active:bg-black/[0.03] dark:border-white/10 dark:active:bg-white/5"
                     >
                       <div className="flex items-baseline justify-between gap-2">
-                        <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums">
-                          {getManagementNumber(cattle.trace_no)}
+                        <span className="flex items-center gap-2">
+                          <span className="whitespace-nowrap font-mono text-xl font-semibold tabular-nums">
+                            {getManagementNumber(cattle.trace_no)}
+                          </span>
+                          <LabelChips labels={cattleLabels} />
                         </span>
                         <span className="whitespace-nowrap font-mono text-base font-semibold tabular-nums">
                           {formatKRW(summary?.totalInvestment)}
@@ -286,13 +307,16 @@ export default async function CattleListPage({
                 </tr>
               </thead>
               <tbody>
-                {active.map(({ cattle, summary, ageMonths }) => (
+                {active.map(({ cattle, summary, ageMonths, labels: cattleLabels }) => (
                   <tr
                     key={cattle.id}
                     className="border-t border-black/5 hover:bg-black/[0.02] dark:border-white/10 dark:hover:bg-white/5"
                   >
                     <td className="py-2 pr-4">
-                      <TraceNoLink cattleId={cattle.id} traceNo={cattle.trace_no} />
+                      <span className="inline-flex items-center gap-2">
+                        <TraceNoLink cattleId={cattle.id} traceNo={cattle.trace_no} />
+                        <LabelChips labels={cattleLabels} />
+                      </span>
                     </td>
                     <td className="py-2 pr-4">
                       {cattle.pen_id ? (penNameById.get(cattle.pen_id) ?? "-") : "-"}
