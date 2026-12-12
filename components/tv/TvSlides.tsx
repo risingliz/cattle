@@ -115,9 +115,20 @@ export interface UpcomingRow {
 
 function DueBadge({ r }: { r: UpcomingRow }) {
   if (r.daysToBest == null) return <span className="text-white/40">-</span>;
+  // 적기 월령에 들어선 지 며칠 됐는지 (D+0 = 오늘 들어섬)
+  const since = <span className="text-[3.2vh] font-normal opacity-80 tabular-nums"> (D+{-r.daysToBest})</span>;
   if (r.monthsOver > 0)
-    return <span className="text-amber-300">{r.monthsOver}개월 지남</span>;
-  if (r.daysToBest <= 0) return <span className="text-emerald-400">적기</span>;
+    return (
+      <span className="text-amber-300">
+        {r.monthsOver}개월 지남{since}
+      </span>
+    );
+  if (r.daysToBest <= 0)
+    return (
+      <span className="text-emerald-400">
+        적기{since}
+      </span>
+    );
   return <span className="text-white/80 tabular-nums">D-{r.daysToBest}</span>;
 }
 
