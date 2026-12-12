@@ -210,7 +210,7 @@ function AssignPanel({
           ))
         )}
 
-        <div className="sticky bottom-0 -mx-5 -mb-5 flex justify-end gap-2 rounded-b-lg border-t border-black/10 bg-white px-5 py-3 dark:border-white/10 dark:bg-neutral-900">
+        <div className="sticky -bottom-4 -mx-5 -mb-5 flex justify-end gap-2 rounded-b-lg border-t border-black/10 bg-white px-5 py-3 dark:border-white/10 dark:bg-neutral-900">
           <Link href="/pens" scroll={false} className={secondaryButtonClass}>
             취소
           </Link>
