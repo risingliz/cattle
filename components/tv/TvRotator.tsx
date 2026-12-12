@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 export interface TvSlide {
@@ -59,10 +60,70 @@ function useWakeLock() {
   }, []);
 }
 
-export function TvRotator({ slides, generatedAt }: { slides: TvSlide[]; generatedAt: string }) {
+// 사파리(아이패드)는 아직 webkit 접두어 API만 있다
+type FsDocument = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitFullscreenEnabled?: boolean;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+type FsElement = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+
+function isFullscreenNow(): boolean {
+  const d = document as FsDocument;
+  return Boolean(d.fullscreenElement ?? d.webkitFullscreenElement);
+}
+
+async function enterFullscreen() {
+  const el = document.documentElement as FsElement;
+  if (el.requestFullscreen) await el.requestFullscreen();
+  else await el.webkitRequestFullscreen?.();
+}
+
+async function exitFullscreen() {
+  if (!isFullscreenNow()) return;
+  const d = document as FsDocument;
+  if (d.exitFullscreen) await d.exitFullscreen();
+  else await d.webkitExitFullscreen?.();
+}
+
+/** 전체화면 상태. 브라우저가 지원하지 않으면 supported=false (아이폰 사파리 등) */
+function useFullscreen() {
+  const [state, setState] = useState({ supported: false, active: false });
+  useEffect(() => {
+    const d = document as FsDocument;
+    const update = () =>
+      setState({ supported: Boolean(d.fullscreenEnabled ?? d.webkitFullscreenEnabled), active: isFullscreenNow() });
+    update();
+    document.addEventListener("fullscreenchange", update);
+    document.addEventListener("webkitfullscreenchange", update);
+    return () => {
+      document.removeEventListener("fullscreenchange", update);
+      document.removeEventListener("webkitfullscreenchange", update);
+    };
+  }, []);
+  return state;
+}
+
+export function TvRotator({
+  slides,
+  generatedAt,
+  autoFullscreen = false,
+}: {
+  slides: TvSlide[];
+  generatedAt: string;
+  /** 메뉴의 "대시보드 표시"로 들어오면 바로 전체화면을 시도한다 */
+  autoFullscreen?: boolean;
+}) {
   const router = useRouter();
   const now = useClock();
+  const fullscreen = useFullscreen();
   useWakeLock();
+
+  useEffect(() => {
+    // 메뉴를 누른 직후라 브라우저가 사용자 동작으로 인정하면 바로 전체화면이 된다.
+    // 거절되면 화면 위 "전체화면" 버튼으로 들어가면 된다.
+    if (autoFullscreen) enterFullscreen()?.catch(() => {});
+  }, [autoFullscreen]);
 
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -144,6 +205,28 @@ export function TvRotator({ slides, generatedAt }: { slides: TvSlide[]; generate
               업데이트 {Math.round(staleMs / 60_000)}분 전
             </span>
           )}
+          {fullscreen.supported && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation(); // 화면 탭(일시정지)으로 처리되지 않게
+                void (fullscreen.active ? exitFullscreen() : enterFullscreen()).catch(() => {});
+              }}
+              className="rounded-md border border-white/20 px-[1vw] py-[0.3vh] text-[2.2vh] text-white/60 hover:text-white"
+            >
+              {fullscreen.active ? "전체화면 끄기" : "전체화면"}
+            </button>
+          )}
+          <Link
+            href="/cattle"
+            onClick={(e) => {
+              e.stopPropagation();
+              void exitFullscreen().catch(() => {});
+            }}
+            className="rounded-md border border-white/20 px-[1vw] py-[0.3vh] text-[2.2vh] text-white/60 hover:text-white"
+          >
+            나가기
+          </Link>
           {now && (
             <span>
               {String(now.getHours()).padStart(2, "0")}:{String(now.getMinutes()).padStart(2, "0")}

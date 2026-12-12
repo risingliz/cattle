@@ -88,7 +88,8 @@ async function loadPrices(today: Date): Promise<PriceData> {
   };
 }
 
-export default async function TvPage() {
+export default async function TvPage({ searchParams }: PageProps<"/tv">) {
+  const autoFullscreen = (await searchParams).fs === "1";
   const now = new Date();
   const kst = kstToday(now);
   const today = kstToDate(kst);
@@ -279,5 +280,5 @@ export default async function TvPage() {
     },
   ];
 
-  return <TvRotator slides={slides} generatedAt={now.toISOString()} />;
+  return <TvRotator slides={slides} generatedAt={now.toISOString()} autoFullscreen={autoFullscreen} />;
 }

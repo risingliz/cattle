@@ -35,6 +35,13 @@ export function NavBar() {
               {link.label}
             </Link>
           ))}
+          {/* 아버지용 상시 현황판. 메뉴를 누른 동작으로 바로 전체화면을 시도한다 (?fs=1) */}
+          <Link
+            href="/tv?fs=1"
+            className="my-auto flex shrink-0 items-center gap-1 rounded-md border border-black/15 px-2 py-1 whitespace-nowrap hover:text-black dark:border-white/20 dark:hover:text-white"
+          >
+            <span aria-hidden>▶</span> 대시보드 표시
+          </Link>
         </nav>
       </div>
     </header>
