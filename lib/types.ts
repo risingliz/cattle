@@ -4,8 +4,9 @@ export type IntakeMethod = "경매" | "직거래";
 export interface Pen {
   id: string;
   name: string;
-  /** 물리적 배치 구역 이름 (예: "4x2 구역"). 배치 미설정이면 null. */
+  /** 물리적 배치 구역 이름 (예: "1동"). 배치 미설정이면 null. */
   layout_group: string | null;
+  /** 1행이 출하 쪽. 배치도에서는 맨 아래에 그린다. 같은 열이 한 줄 (lib/pens.ts) */
   layout_row: number | null;
   layout_col: number | null;
   created_at: string;

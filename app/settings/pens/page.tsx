@@ -34,7 +34,8 @@ export default async function PensSettingsPage() {
         <Link href="/pens" className="underline">
           배치도
         </Link>
-        에 실제 축사 배치대로 표시됩니다. 같은 구역 이름을 쓰는 우방끼리 한 구역으로 묶입니다.
+        에 실제 축사 배치대로 표시됩니다. 같은 구역 이름을 쓰는 우방끼리 한 구역으로 묶이고, 같은 열이 한
+        줄입니다. 1행이 출하 쪽(배치도 맨 아래)이라 소는 위 행에서 1행 쪽으로 한 칸씩 내려옵니다.
       </p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {(pens ?? []).map((pen) => {

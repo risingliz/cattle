@@ -197,6 +197,8 @@ export interface PenGroupData {
 }
 
 export function PensSlide({ groups, unassigned }: { groups: PenGroupData[]; unassigned: number }) {
+  // 1행(출하 쪽)을 맨 아래에 그리고, 구역끼리 아래를 맞추려고 모든 구역을 같은 행 수로 그린다
+  const rows = Math.max(1, ...groups.map((g) => g.rows));
   return (
     <div className="flex h-full flex-col gap-[2vh]">
       <div className="flex min-h-0 flex-1 gap-[2vw]">
@@ -204,30 +206,32 @@ export function PensSlide({ groups, unassigned }: { groups: PenGroupData[]; unas
           <div key={g.name} className="flex min-w-0 flex-1 flex-col">
             <p className="mb-[1vh] text-[2.6vh] text-white/50">{g.name}</p>
             <div
-              className="grid min-h-0 flex-1 gap-[1vw]"
+              className="grid min-h-0 flex-1 gap-[0.8vw]"
               style={{
                 gridTemplateColumns: `repeat(${g.cols}, minmax(0, 1fr))`,
-                gridTemplateRows: `repeat(${g.rows}, minmax(0, 1fr))`,
+                gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))`,
               }}
             >
               {g.cells.map((c) => (
                 <div
                   key={c.id}
-                  className={`flex flex-col justify-between rounded-2xl px-[1.4vw] py-[1.6vh] ${
+                  className={`flex min-h-0 flex-col justify-center gap-[0.6vh] overflow-hidden rounded-xl px-[1.2vw] ${
                     c.count > 0 ? "bg-white/[0.08]" : "border border-dashed border-white/15"
                   }`}
-                  style={{ gridRow: c.row, gridColumn: c.col }}
+                  style={{ gridRow: rows - c.row + 1, gridColumn: c.col }}
                 >
-                  <p className="text-[2.8vh] text-white/70">{c.name}</p>
-                  <p className="text-[7vh] leading-none font-semibold tabular-nums">
-                    {c.count}
-                    <span className="ml-[0.4vw] text-[3vh] text-white/60">두</span>
-                  </p>
+                  <div className="flex items-baseline justify-between gap-[0.5vw]">
+                    <span className="text-[2.6vh] text-white/70">{c.name}</span>
+                    <span className="text-[4.2vh] leading-none font-semibold tabular-nums">
+                      {c.count}
+                      <span className="ml-[0.3vw] text-[2.2vh] font-normal text-white/60">두</span>
+                    </span>
+                  </div>
                   <div className="flex items-center justify-between gap-[0.5vw]">
-                    <span className="text-[2.4vh] text-white/60 tabular-nums">{c.ageRange ?? "비어 있음"}</span>
-                    <span className="flex flex-wrap gap-[0.3vw]">
+                    <span className="text-[2.2vh] text-white/60 tabular-nums">{c.ageRange ?? "비어 있음"}</span>
+                    <span className="flex flex-wrap justify-end gap-[0.3vw]">
                       {c.dots.map((dot, i) => (
-                        <span key={i} className={`inline-block size-[1.4vh] rounded-full ${dot}`} />
+                        <span key={i} className={`inline-block size-[1.2vh] rounded-full ${dot}`} />
                       ))}
                     </span>
                   </div>
@@ -237,7 +241,10 @@ export function PensSlide({ groups, unassigned }: { groups: PenGroupData[]; unas
           </div>
         ))}
       </div>
-      {unassigned > 0 && <p className="text-[2.4vh] text-white/40">칸 배정 안 된 소 {unassigned}두</p>}
+      <p className="text-[2.2vh] text-white/40">
+        ▼ 아래쪽이 출하 쪽
+        {unassigned > 0 && ` · 칸 배정 안 된 소 ${unassigned}두`}
+      </p>
     </div>
   );
 }
