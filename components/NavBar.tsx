@@ -15,7 +15,7 @@ const LINKS = [
 
 export function NavBar() {
   const pathname = usePathname();
-  if (pathname === "/login") return null;
+  if (pathname === "/login" || pathname === "/tv") return null;
 
   return (
     <header className="border-b border-black/10 bg-white dark:border-white/10 dark:bg-black">
